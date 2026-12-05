@@ -12,10 +12,11 @@ Walking Legends launches in Europe, beginning with playable Ancient Greece in At
 - Replaced the decorative field map with an interactive, keyboard-accessible OpenStreetMap view of Athens. It shows every playable landmark and its 120-metre discovery zone, with a non-map fallback if map resources cannot load.
 - Added browser UI contract tests, offline guidance, a fresh manual location-refresh action, and a confirmed reset of local progress.
 - Created the Kotlin + Jetpack Compose Android app foundation with foreground-only location permissions, a fused location gateway, playable Athens discovery, shared 120-metre discovery rules, and Android unit tests.
+- Verified the Android debug build and Kotlin unit tests in GitHub Actions on 5 December 2026.
 
 ## Next stages
 
-1. Run Android unit and instrumented tests in CI, then verify debug APK installation on a real device or emulator.
+1. Verify the debug APK installation and foreground GPS discovery on a real Android device or emulator.
 2. Add a native interactive map with reviewed OpenStreetMap-compatible tiles and accessible landmark markers.
 3. Persist Android explorer progress locally using encrypted storage before introducing accounts or cloud sync.
 4. Introduce data provenance, content authoring, and review for historic sites before adding Roman, Viking, or medieval locations.
@@ -24,4 +25,4 @@ Walking Legends launches in Europe, beginning with playable Ancient Greece in At
 
 ## Verification record
 
-Run `node --test` to validate browser behaviour and the static Android-project contract. The Android GitHub Actions workflow builds the debug app and runs its Kotlin unit tests. This workspace has no JDK, Gradle, or Android SDK, so no local APK build has been claimed.
+Run `node --test` to validate browser behaviour and the static Android-project contract. The Android GitHub Actions workflow builds the debug app and runs its Kotlin unit tests. This workspace has no JDK, Gradle, or Android SDK, so no local APK build has been claimed. The remote Android CI build and unit-test workflow last passed on 5 December 2026.
