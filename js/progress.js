@@ -1,4 +1,6 @@
 export const STORAGE_KEY = "wl-state";
+export const PROGRESS_BACKUP_FORMAT = "walking-legends-progress";
+export const PROGRESS_BACKUP_VERSION = 1;
 
 const CHARACTER_CHOICES = {
   role: ["Scout", "Scholar", "Guardian"],
@@ -68,4 +70,44 @@ export function saveProgress(storage, progress) {
 /** Returns a new clean local progress state; the caller decides when to save it. */
 export function resetProgress() {
   return createDefaultProgress();
+}
+
+
+/** Creates a portable, versioned backup without exposing browser storage internals. */
+export function createProgressBackup(progress) {
+  return {
+    format: PROGRESS_BACKUP_FORMAT,
+    version: PROGRESS_BACKUP_VERSION,
+    progress: normaliseProgress(progress),
+  };
+}
+
+export function serialiseProgressBackup(progress) {
+  return JSON.stringify(createProgressBackup(progress), null, 2);
+}
+
+/** Safely reads a backup created by this app and rejects unknown or malformed files. */
+export function parseProgressBackup(serialised) {
+  let backup;
+
+  try {
+    backup = typeof serialised === "string" ? JSON.parse(serialised) : serialised;
+  } catch {
+    return { ok: false, reason: "invalid-json" };
+  }
+
+  if (!backup || typeof backup !== "object" || Array.isArray(backup)) {
+    return { ok: false, reason: "invalid-backup" };
+  }
+  if (backup.format !== PROGRESS_BACKUP_FORMAT) {
+    return { ok: false, reason: "wrong-format" };
+  }
+  if (backup.version !== PROGRESS_BACKUP_VERSION) {
+    return { ok: false, reason: "unsupported-version" };
+  }
+  if (!backup.progress || typeof backup.progress !== "object" || Array.isArray(backup.progress)) {
+    return { ok: false, reason: "invalid-backup" };
+  }
+
+  return { ok: true, progress: normaliseProgress(backup.progress) };
 }
