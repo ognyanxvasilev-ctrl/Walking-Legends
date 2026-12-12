@@ -13,16 +13,17 @@ Walking Legends launches in Europe, beginning with playable Ancient Greece in At
 - Added browser UI contract tests, offline guidance, a fresh manual location-refresh action, and a confirmed reset of local progress.
 - Created the Kotlin + Jetpack Compose Android app foundation with foreground-only location permissions, a fused location gateway, playable Athens discovery, shared 120-metre discovery rules, and Android unit tests.
 - Verified the Android debug build and Kotlin unit tests in GitHub Actions on 5 December 2026.
+- Added source metadata and in-app historical-reading links for every playable Athens landmark, with automated checks that playable places have labelled HTTPS sources.
 
 ## Next stages
 
 1. Verify the debug APK installation and foreground GPS discovery on a real Android device or emulator.
 2. Add a native interactive map with reviewed OpenStreetMap-compatible tiles and accessible landmark markers.
 3. Persist Android explorer progress locally using encrypted storage before introducing accounts or cloud sync.
-4. Introduce data provenance, content authoring, and review for historic sites before adding Roman, Viking, or medieval locations.
+4. Extend the source-review and content-authoring workflow to every new historic site before adding Roman, Viking, or medieval locations.
 5. Add secure authenticated accounts and server-side discovery verification before any competitive or cloud-synced progression.
 6. Expand beyond Europe only after the content-pack pipeline and privacy model are validated.
 
 ## Verification record
 
-Run `node --test` to validate browser behaviour and the static Android-project contract. The Android GitHub Actions workflow builds the debug app and runs its Kotlin unit tests. This workspace has no JDK, Gradle, or Android SDK, so no local APK build has been claimed. The remote Android CI build and unit-test workflow last passed on 5 December 2026.
+Run `node --test` to validate browser behaviour and the static Android-project contract. The Android GitHub Actions workflow builds the debug app and runs its Kotlin unit tests. This workspace has no JDK, Gradle, or Android SDK, so no local APK build has been claimed. The remote Android CI build and unit-test workflow last passed on 5 December 2026. Playable Athens content also has source-data and browser UI contract checks.
