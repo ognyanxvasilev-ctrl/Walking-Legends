@@ -8,7 +8,7 @@ import {
   formatDistance,
   locationFromGeolocation,
 } from "../js/gps.js";
-import { ANCIENT_GREECE, EUROPE_WORLDS } from "../js/worlds.js";
+import { ANCIENT_GREECE, EUROPE_WORLDS, validateWorldSources } from "../js/worlds.js";
 
 test("GPS distance is zero for matching coordinates", () => {
   assert.equal(distanceBetweenMetres({ lat: 37.9715, lon: 23.7257 }, { lat: 37.9715, lon: 23.7257 }), 0);
@@ -64,3 +64,16 @@ test("Europe-first world content has one playable Greek world and unique identif
   assert.equal(new Set(EUROPE_WORLDS.map((world) => world.id)).size, EUROPE_WORLDS.length);
 });
 
+
+
+test("every playable Athens landmark has reviewed HTTPS historical sources", () => {
+  assert.deepEqual(validateWorldSources(EUROPE_WORLDS), []);
+
+  for (const place of ANCIENT_GREECE.places) {
+    assert.ok(place.historicalSources.length > 0);
+    for (const source of place.historicalSources) {
+      assert.match(source.label, /\S/);
+      assert.match(source.url, /^https:\/\//);
+    }
+  }
+});
