@@ -21,3 +21,11 @@ test("place details expose vetted historical source links safely", () => {
   assert.match(page, /rel="noopener noreferrer"/);
   assert.match(page, /historicalSourcesMarkup\(currentPlace\)/);
 });
+
+
+test("browser UI offers private local progress backup and confirmed restore", () => {
+  assert.match(page, /id="downloadProgressButton"[^>]*onclick="downloadProgressBackup\(\)"/);
+  assert.match(page, /id="progressBackupInput"[^>]*type="file"[^>]*accept="application\/json,\.json"/);
+  assert.match(page, /function importProgressBackup\(file\).*window\.confirm/s);
+  assert.match(page, /Nothing is sent to a server/);
+});
