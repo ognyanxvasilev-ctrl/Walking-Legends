@@ -1,7 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { STORAGE_KEY, loadProgress, normaliseProgress, resetProgress, saveProgress } from "../js/progress.js";
+import {
+  PROGRESS_BACKUP_FORMAT,
+  PROGRESS_BACKUP_VERSION,
+  STORAGE_KEY,
+  createProgressBackup,
+  loadProgress,
+  normaliseProgress,
+  parseProgressBackup,
+  resetProgress,
+  saveProgress,
+  serialiseProgressBackup,
+} from "../js/progress.js";
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -36,4 +47,47 @@ test("progress can be saved and reset without retaining discoveries or XP", () =
   assert.equal(loadProgress(storage).xp, 100);
   assert.deepEqual(resetProgress().found, []);
   assert.equal(resetProgress().xp, 0);
+});
+
+
+test("progress backups are versioned and restore a normalised explorer", () => {
+  const serialised = serialiseProgressBackup({
+    xp: 301.9,
+    found: [1, 1, 3],
+    character: { name: "  Iona  ", role: "Guardian" },
+  });
+  const restored = parseProgressBackup(serialised);
+
+  assert.equal(restored.ok, true);
+  assert.deepEqual(restored.progress, {
+    xp: 301,
+    found: [1, 3],
+    character: {
+      name: "Iona",
+      role: "Guardian",
+      hair: "Short",
+      skin: "Medium",
+      outfit: "Forest Green",
+    },
+  });
+
+  const backup = createProgressBackup(restored.progress);
+  assert.equal(backup.format, PROGRESS_BACKUP_FORMAT);
+  assert.equal(backup.version, PROGRESS_BACKUP_VERSION);
+});
+
+test("progress backup import rejects unrelated, malformed, and unsupported files", () => {
+  assert.deepEqual(parseProgressBackup("not json"), { ok: false, reason: "invalid-json" });
+  assert.deepEqual(parseProgressBackup(JSON.stringify({ format: "other", version: 1, progress: {} })), {
+    ok: false,
+    reason: "wrong-format",
+  });
+  assert.deepEqual(
+    parseProgressBackup(JSON.stringify({ format: PROGRESS_BACKUP_FORMAT, version: 99, progress: {} })),
+    { ok: false, reason: "unsupported-version" },
+  );
+  assert.deepEqual(
+    parseProgressBackup(JSON.stringify({ format: PROGRESS_BACKUP_FORMAT, version: PROGRESS_BACKUP_VERSION })),
+    { ok: false, reason: "invalid-backup" },
+  );
 });
