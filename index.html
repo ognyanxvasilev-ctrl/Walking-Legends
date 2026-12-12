@@ -89,7 +89,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 22px 24px}
 <label>OUTFIT COLOUR</label><div class="choices" id="outfit"><button class="choice selected" data-value="Forest Green">Forest Green</button><button class="choice" data-value="Royal Blue">Royal Blue</button><button class="choice" data-value="Burgundy">Burgundy</button><button class="choice" data-value="Sand">Sand</button></div>
 <button class="primary" style="margin-top:20px" onclick="saveCharacter()">Save character</button>
 <p id="saveNote" style="margin-top:10px">Your character is stored in this browser on this device.</p>
-<div class="card danger-card" style="margin-top:22px"><h3>Reset local progress</h3><p>Erase this browser’s XP, artefacts, and explorer customisation. This cannot be undone.</p><button class="danger" id="resetProgressButton" onclick="resetLocalProgress()">Reset this device’s progress</button></div>
+<div class="card" style="margin-top:22px"><h3>Back up local progress</h3><p>Download a private copy of this device’s explorer, XP, and artefacts. Restoring a backup replaces this device’s current local progress. Nothing is sent to a server.</p><button class="secondary" id="downloadProgressButton" onclick="downloadProgressBackup()">Download backup</button><label for="progressBackupInput">RESTORE A BACKUP</label><input id="progressBackupInput" type="file" accept="application/json,.json" onchange="importProgressBackup(this.files?.[0])"><p id="backupNote" role="status" aria-live="polite" style="margin-top:10px">Backups stay on your device until you choose to restore one.</p></div><div class="card danger-card" style="margin-top:22px"><h3>Reset local progress</h3><p>Erase this browser’s XP, artefacts, and explorer customisation. This cannot be undone.</p><button class="danger" id="resetProgressButton" onclick="resetLocalProgress()">Reset this device’s progress</button></div>
 </section>
 </main>
 <footer>Browser prototype v0.3 · Sample Athens destinations · Please visit public areas safely. This demo's progress is saved locally in your browser.</footer>
@@ -101,7 +101,13 @@ footer{font-size:12px;color:var(--muted);padding:10px 22px 24px}
 import { getConnectionStatus } from "./js/connection.js";
 import { evaluateDiscovery, formatDistance, locationFromGeolocation } from "./js/gps.js";
 import { createExplorationMapModel } from "./js/exploration-map.js";
-import { loadProgress, resetProgress as createResetProgress, saveProgress } from "./js/progress.js";
+import {
+  loadProgress,
+  parseProgressBackup,
+  resetProgress as createResetProgress,
+  saveProgress,
+  serialiseProgressBackup,
+} from "./js/progress.js";
 import { ANCIENT_GREECE, EUROPE_WORLDS } from "./js/worlds.js";
 
 const places=ANCIENT_GREECE.places;
@@ -204,6 +210,33 @@ function renderCharacter(){const c=state.character;document.getElementById("char
 function updateCharacter(){state.character.name=document.getElementById("charName").value;renderCharacter()}
 for(const [id,key] of [["roles","role"],["hair","hair"],["skin","skin"],["outfit","outfit"]])document.querySelectorAll(`#${id} .choice`).forEach(b=>b.addEventListener("click",()=>{state.character[key]=b.dataset.value;renderCharacter()}));
 function saveCharacter(){state.character.name=document.getElementById("charName").value.trim()||"New Explorer";persist();renderCharacter();document.getElementById("saveNote").textContent="Saved on this browser and device.";toast("Character saved!")}
+
+function setBackupNote(message){const note=document.getElementById("backupNote");if(note)note.textContent=message}
+function downloadProgressBackup(){
+ try{
+  const blob=new Blob([serialiseProgressBackup(state)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download=`walking-legends-progress-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),0);
+  setBackupNote("Backup downloaded. Keep it somewhere you trust.");
+ }catch{setBackupNote("Your browser could not create a backup file.")}
+}
+async function importProgressBackup(file){
+ const input=document.getElementById("progressBackupInput");
+ if(!file)return;
+ if(file.size>65536){setBackupNote("That file is too large to be a Walking Legends backup.");input.value="";return}
+ let imported;
+ try{imported=parseProgressBackup(await file.text())}catch{imported={ok:false,reason:"invalid-json"}}
+ if(!imported.ok){
+  const messages={"invalid-json":"That file is not valid JSON.","wrong-format":"That file is not a Walking Legends backup.","unsupported-version":"That backup was made by an unsupported app version.","invalid-backup":"That backup is missing progress data."};
+  setBackupNote(messages[imported.reason]||"That backup could not be restored.");input.value="";return;
+ }
+ if(!window.confirm("Replace this device’s current explorer, XP, and artefacts with this backup?")){setBackupNote("Restore cancelled. Your current local progress is unchanged.");input.value="";return}
+ state=imported.progress;persist();input.value="";render();setBackupNote("Backup restored on this device.");toast("Local progress restored.");
+}
 function resetLocalProgress(){
  if(!window.confirm("Reset XP, artefacts, and explorer customisation on this device? This cannot be undone."))return;
  state=createResetProgress();latestLocation=null;
@@ -215,7 +248,7 @@ function resetLocalProgress(){
  document.getElementById("saveNote").textContent="Your character is stored in this browser on this device.";
  render();toast("Local progress reset.")
 }
-Object.assign(window,{showTab,openPlace,demoDiscover,discoverWithGPS,checkGPS,refreshLocation,focusAthensMap,saveCharacter,resetLocalProgress});
+Object.assign(window,{showTab,openPlace,demoDiscover,discoverWithGPS,checkGPS,refreshLocation,focusAthensMap,saveCharacter,downloadProgressBackup,importProgressBackup,resetLocalProgress});
 updateConnectionStatus();
 render();
 </script>
