@@ -15,6 +15,7 @@ Walking Legends launches in Europe, beginning with playable Ancient Greece in At
 - Verified the Android debug build and Kotlin unit tests in GitHub Actions on 5 December 2026.
 - Added source metadata and in-app historical-reading links for every playable Athens landmark, with automated checks that playable places have labelled HTTPS sources.
 - Added private, versioned browser progress backups with confirmation before restore; backup files contain only local explorer progress and are never uploaded.
+- Added an explicit foreground-only live GPS discovery scan for the browser: it auto-checks the existing 120-metre rule while Explore is open, then stops when the player leaves Explore or resets progress.
 
 ## Next stages
 
@@ -27,4 +28,4 @@ Walking Legends launches in Europe, beginning with playable Ancient Greece in At
 
 ## Verification record
 
-Run `node --test` to validate browser behaviour and the static Android-project contract. The Android GitHub Actions workflow builds the debug app and runs its Kotlin unit tests. This workspace has no JDK, Gradle, or Android SDK, so no local APK build has been claimed. The remote Android CI build and unit-test workflow last passed on 5 December 2026. Playable Athens content also has source-data, backup-data, and browser UI contract checks.
+Run `node --test` to validate browser behaviour and the static Android-project contract. The Android GitHub Actions workflow builds the debug app and runs its Kotlin unit tests. This workspace has no JDK, Gradle, or Android SDK, so no local APK build has been claimed. The remote Android CI build and unit-test workflow last passed on 5 December 2026. Playable Athens content also has source-data, backup-data, live-scan UI contract, and browser UI contract checks.
