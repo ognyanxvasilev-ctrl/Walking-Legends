@@ -69,7 +69,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 22px 24px}
 <section id="explore" class="panel">
 <h2>Explore</h2><p>Your next discovery is somewhere out there.</p>
 <div id="explorationMap" class="exploration-map" role="region" aria-label="Athens exploration map"><div class="map-fallback"><strong>ATHENS EXPLORATION MAP</strong><p>Loading interactive map…</p></div></div>
-<div class="map-actions"><button class="secondary" onclick="focusAthensMap()">⌖ Show Athens landmarks</button><button class="primary" id="locationRefreshButton" onclick="refreshLocation()">⌖ Check / refresh location</button></div>
+<div class="map-actions"><button class="secondary" onclick="focusAthensMap()">⌖ Show Athens landmarks</button><button class="primary" id="locationRefreshButton" onclick="refreshLocation()">⌖ Check / refresh location</button><button class="primary" id="liveScanButton" aria-pressed="false" onclick="startLiveScanning()">⌖ Start live discovery scan</button><button class="secondary" id="stopLiveScanButton" onclick="stopLiveScanning()" hidden>Stop live scan</button></div>
 <div id="gpsStatus" class="pill" aria-live="polite">Map centres on Athens · GPS not checked</div>
 <p id="gpsMessage" role="status" style="margin:10px 0 18px">Browser GPS requires permission and a secure context (HTTPS or localhost). Discoveries unlock only within 120 metres with a sufficiently accurate reading.</p>
 <div id="exploreDestinations"></div>
@@ -119,6 +119,7 @@ let fieldMap=null;
 let userLocationMarker=null;
 let userAccuracyCircle=null;
 let locationRequestInFlight=false;
+let locationWatchId=null;
 function persist(){saveProgress(window.localStorage,state)}
 function toast(s){const t=document.getElementById("toast");t.textContent=s;t.style.display="block";setTimeout(()=>t.style.display="none",2400)}
 
@@ -129,7 +130,7 @@ function historicalSourcesMarkup(place){
  const links=sources.map(source=>'<li><a href="'+escapeHtml(source.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(source.label)+' <span class="screen-reader-only">(opens in a new tab)</span></a></li>').join("");
  return '<details class="historical-sources"><summary>Sources &amp; further reading</summary><p>These links support the historical context for this site. Game artefacts are virtual collectibles, not catalogue records for physical objects.</p><ul>'+links+'</ul></details>';
 }
-function showTab(id){document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));render();if(id==="explore")requestAnimationFrame(initExploreMap);window.scrollTo({top:0,behavior:"smooth"})}
+function showTab(id){if(id!=="explore")stopLiveScanning(true);document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));render();if(id==="explore")requestAnimationFrame(initExploreMap);window.scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 function updateConnectionStatus(){const status=getConnectionStatus(navigator.onLine);const banner=document.getElementById("connectionBanner");banner.hidden=status.isOnline;banner.textContent=status.notice}
 window.addEventListener("online",updateConnectionStatus);
@@ -190,10 +191,49 @@ function renderWorldCatalogue(){
 }
 function render(){document.getElementById("homeXP").textContent=state.xp;document.getElementById("homeFound").textContent=`${state.found.length} / ${places.length}`;document.getElementById("journeyCount").textContent=`${state.found.length}/${places.length}`;document.getElementById("museumCount").textContent=`${state.found.length} / ${places.length} artefacts`;document.getElementById("progress").style.width=(state.found.length/places.length*100)+"%";document.getElementById("destinations").innerHTML=places.map(placeCard).join("");document.getElementById("exploreDestinations").innerHTML=places.map(placeCard).join("");const found=places.filter(p=>state.found.includes(p.id));document.getElementById("collection").innerHTML=found.length?found.map(p=>`<div class="card" style="margin:12px 0"><div class="landmark"><div class="iconbox">🏆</div><div class="text"><h3>${p.artefact}</h3><p>${p.name}</p><p>${p.story}</p></div></div></div>`).join(""):`<div class="card" style="text-align:center;padding:32px"><div style="font-size:45px">🏺</div><h3>Your shelves are waiting.</h3><p>Discover an artefact to add its story to your museum.</p><button class="primary" onclick="showTab('journeys')">Explore journeys</button></div>`;renderCharacter();renderQuests();renderWorldCatalogue()}
 function openPlace(id){currentPlace=places.find(p=>p.id===id);const found=state.found.includes(id);const gpsHint=found?"This artefact is already in your museum.":discoveryHint(currentPlace);const detail=document.createElement("div");detail.className="card";detail.style.cssText="position:fixed;z-index:20;inset:10% 5% auto;max-height:80vh;overflow:auto;box-shadow:0 0 0 100vmax #1119";detail.id="placeModal";detail.setAttribute("role","dialog");detail.setAttribute("aria-modal","true");detail.setAttribute("aria-label",`${currentPlace.name} discovery`);detail.innerHTML=`<button class="secondary" onclick="document.getElementById('placeModal').remove()">← Back</button><div style="font-size:46px;margin-top:16px">${currentPlace.icon}</div><h2 style="margin-top:8px">${currentPlace.name}</h2><p>${currentPlace.subtitle}</p><label>THE STORY</label><p style="color:var(--ink);line-height:1.65">${currentPlace.story}</p>${historicalSourcesMarkup(currentPlace)}<div class="card" style="margin-top:16px;background:var(--paper)"><label>${found?"ARTEFACT DISCOVERED":"HIDDEN ARTEFACT"}</label><h3>${found?currentPlace.artefact:"Unknown artefact"}</h3><p>${found?"Added to your museum":"Reach the landmark in the real-world game to reveal it."}</p><p><span class="pill">${gpsHint}</span></p></div><button class="primary" style="width:100%;margin-top:16px" onclick="discoverWithGPS(${id})">${found?"Artefact discovered":"Discover with GPS (120 m)"}</button><button class="secondary" style="width:100%;margin-top:10px" onclick="demoDiscover(${id})">${found?"Close":"Demo: discover artefact (+100 XP)"}</button><p style="font-size:12px;margin-top:10px">Demo mode remains available for testing. GPS discovery requires a current, accurate reading within the 120 metre radius.</p>`;document.body.appendChild(detail);detail.querySelector("button").focus()}
-function awardDiscovery(id){if(state.found.includes(id))return false;state.found.push(id);state.xp+=100;persist();render();toast("Artefact discovered! +100 XP");return true}
+function awardDiscovery(id,{renderAfter=true}={}){if(state.found.includes(id))return false;state.found.push(id);state.xp+=100;persist();if(renderAfter)render();toast("Artefact discovered! +100 XP");return true}
 function demoDiscover(id){awardDiscovery(id);const m=document.getElementById("placeModal");if(m)m.remove()}
 function discoverWithGPS(id){const place=places.find(p=>p.id===id);if(state.found.includes(id)){toast("This artefact is already in your museum.");return}if(!latestLocation){toast("Check your location before trying a GPS discovery.");return}const check=evaluateDiscovery(latestLocation,place);if(!check.eligible){toast(check.reason==="accuracy-too-low"?`GPS accuracy is ±${Math.round(check.accuracyMetres)} m. Wait for a reading of 120 m or better.`:`You are ${formatDistance(check.distanceMetres)}. Move within 120 m to discover this artefact.`);return}awardDiscovery(id);const m=document.getElementById("placeModal");if(m)m.remove()}
 function setLocationRefreshBusy(isBusy){const button=document.getElementById("locationRefreshButton");button.disabled=isBusy;button.textContent=isBusy?"⌖ Refreshing location…":"⌖ Check / refresh location"}
+
+function renderLiveScanControls(){
+ const start=document.getElementById("liveScanButton");const stop=document.getElementById("stopLiveScanButton");const active=locationWatchId!==null;
+ if(start){start.disabled=active;start.setAttribute("aria-pressed",String(active));start.textContent=active?"⌖ Live discovery scan active":"⌖ Start live discovery scan";}
+ if(stop)stop.hidden=!active;
+}
+function stopLiveScanning(silent=false){
+ if(locationWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(locationWatchId);locationWatchId=null;}
+ renderLiveScanControls();
+ if(!silent){document.getElementById("gpsStatus").textContent="Live discovery scan stopped";document.getElementById("gpsMessage").textContent="GPS is no longer being watched. Your last reading remains only in this browser session.";}
+}
+function processLiveLocation(pos){
+ try{
+  latestLocation=locationFromGeolocation(pos);
+  const nearest=places.map(place=>({place,check:evaluateDiscovery(latestLocation,place)})).sort((a,b)=>a.check.distanceMetres-b.check.distanceMetres)[0];
+  const eligible=places.filter(place=>!state.found.includes(place.id)&&evaluateDiscovery(latestLocation,place).eligible);
+  const discovered=eligible.filter(place=>awardDiscovery(place.id,{renderAfter:false}));
+  const accuracy=Math.round(latestLocation.accuracyMetres);
+  const time=new Intl.DateTimeFormat(undefined,{hour:"2-digit",minute:"2-digit"}).format(new Date());
+  document.getElementById("gpsStatus").textContent=`Live scan · GPS accuracy ±${accuracy} m · Updated ${time}`;
+  const message=document.getElementById("gpsMessage");
+  if(discovered.length){message.textContent=`Live scan discovered ${discovered.map(place=>place.name).join(", ")} and added ${discovered.length===1?"an artefact":"artefacts"} to your museum.`;toast("Live discovery found! +100 XP");}
+  else if(nearest.check.reason==="accuracy-too-low")message.textContent=`Live scan is waiting for a clearer GPS reading. Current accuracy is ±${accuracy} m; discoveries need 120 m or better.`;
+  else message.textContent=`Live scan active. Nearest landmark: ${nearest.place.name}, ${formatDistance(nearest.check.distanceMetres)}.`;
+  updateMapWithLocation();render();
+ }catch{document.getElementById("gpsMessage").textContent="The live GPS reading was incomplete. Waiting for the next reading.";}
+}
+function startLiveScanning(){
+ if(!navigator.geolocation){document.getElementById("gpsMessage").textContent="This browser does not support location.";return;}
+ if(locationWatchId!==null)return;
+ document.getElementById("gpsStatus").textContent="Starting live discovery scan…";
+ document.getElementById("gpsMessage").textContent="Walking Legends will check GPS only while this Explore screen stays open. Your location is not saved or uploaded.";
+ locationWatchId=navigator.geolocation.watchPosition(processLiveLocation,err=>{
+  const errors={1:"Location permission was denied. You can allow it in your browser settings.",2:"Location is currently unavailable. Check device location services and try again.",3:"Live location request timed out. Move to a clearer area and try again."};
+  document.getElementById("gpsMessage").textContent=errors[err.code]||"Could not get a live location.";
+  stopLiveScanning(true);
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+ renderLiveScanControls();
+}
 function refreshLocation(){
  const msg=document.getElementById("gpsMessage");
  if(locationRequestInFlight)return;
@@ -239,7 +279,7 @@ async function importProgressBackup(file){
 }
 function resetLocalProgress(){
  if(!window.confirm("Reset XP, artefacts, and explorer customisation on this device? This cannot be undone."))return;
- state=createResetProgress();latestLocation=null;
+ stopLiveScanning(true);state=createResetProgress();latestLocation=null;
  if(fieldMap&&userLocationMarker)fieldMap.removeLayer(userLocationMarker);
  if(fieldMap&&userAccuracyCircle)fieldMap.removeLayer(userAccuracyCircle);
  userLocationMarker=null;userAccuracyCircle=null;persist();
@@ -248,7 +288,7 @@ function resetLocalProgress(){
  document.getElementById("saveNote").textContent="Your character is stored in this browser on this device.";
  render();toast("Local progress reset.")
 }
-Object.assign(window,{showTab,openPlace,demoDiscover,discoverWithGPS,checkGPS,refreshLocation,focusAthensMap,saveCharacter,downloadProgressBackup,importProgressBackup,resetLocalProgress});
+Object.assign(window,{showTab,openPlace,demoDiscover,discoverWithGPS,checkGPS,refreshLocation,focusAthensMap,saveCharacter,downloadProgressBackup,importProgressBackup,startLiveScanning,stopLiveScanning,resetLocalProgress});
 updateConnectionStatus();
 render();
 </script>
