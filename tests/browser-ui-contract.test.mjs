@@ -29,3 +29,12 @@ test("browser UI offers private local progress backup and confirmed restore", ()
   assert.match(page, /function importProgressBackup\(file\).*window\.confirm/s);
   assert.match(page, /Nothing is sent to a server/);
 });
+
+
+test("browser UI offers explicit foreground-only live discovery scanning", () => {
+  assert.match(page, /id="liveScanButton"[^>]*aria-pressed="false"[^>]*onclick="startLiveScanning\(\)"/);
+  assert.match(page, /id="stopLiveScanButton"[^>]*onclick="stopLiveScanning\(\)"[^>]*hidden/);
+  assert.match(page, /function startLiveScanning\(\)[\s\S]*navigator\.geolocation\.watchPosition/);
+  assert.match(page, /function showTab\(id\)\{if\(id!=="explore"\)stopLiveScanning\(true\)/);
+  assert.match(page, /function resetLocalProgress\(\)[\s\S]*stopLiveScanning\(true\)/);
+});
